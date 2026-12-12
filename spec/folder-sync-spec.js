@@ -84,9 +84,50 @@ describe("folder-sync", () => {
       const config = JSON.parse(fs.readFileSync(path.join(selected[0], ".sync"), "utf8"));
       expect(config.name).toBe("existing");
     });
+
+    it("does not overwrite a .sync claimed as creation starts", async () => {
+      lumine.project.setPaths([srcDir]);
+      selected = [lumine.project.getPaths()[0]];
+      const write = fs.promises.writeFile.bind(fs.promises);
+      const config = path.join(selected[0], ".sync");
+      spyOn(fs.promises, "writeFile").and.callFake((file, ...args) => {
+        if (file === config) fs.writeFileSync(config, "concurrent config");
+        return write(file, ...args);
+      });
+      spyOn(lumine.notifications, "addError");
+      await mainModule.create();
+      expect(fs.readFileSync(config, "utf8")).toBe("concurrent config");
+      expect(lumine.notifications.addError).toHaveBeenCalledWith(".sync already exists", {
+        detail: config,
+      });
+    });
   });
 
   describe("folder-sync:run", () => {
+    for (const name of [".", "nested/..", "alias"]) {
+      it(`keeps a named mirror strictly inside its storage directory for ${name}`, async () => {
+        const storage = path.join(tempDir, "storage");
+        fs.mkdirSync(storage);
+        fs.mkdirSync(dstDir);
+        const protectedFile = path.join(name === "alias" ? dstDir : storage, "keep.txt");
+        fs.writeFileSync(protectedFile, "keep");
+        if (name === "alias")
+          fs.symlinkSync(
+            dstDir,
+            path.join(storage, name),
+            process.platform === "win32" ? "junction" : "dir",
+          );
+        lumine.config.set("folder-sync.storagePath", storage);
+        selected = [writeSyncConfig({ name })];
+        spyOn(lumine.notifications, "addError");
+        const copy = spyOn(mainModule, "syncDir").and.callThrough();
+        await mainModule.run();
+        expect(copy).not.toHaveBeenCalled();
+        expect(lumine.notifications.addError).toHaveBeenCalled();
+        expect(fs.readFileSync(protectedFile, "utf8")).toBe("keep");
+      });
+    }
+
     for (const target of ["same", "ancestor", "new-child", "existing-child"]) {
       it(`refuses a ${target} target before copying or deleting anything`, async () => {
         const targetPath =
