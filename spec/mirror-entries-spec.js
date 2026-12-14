@@ -11,7 +11,7 @@ describe("Folder sync mirror entries", () => {
     }
     spyOn(lumine.application, "openWindow").and.resolveTo();
     ({ mainModule: main } = await lumine.packages.activatePackage("folder-sync"));
-    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "folder-sync-mirror-")));
+    root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "folder-sync-mirror-")));
     source = path.join(root, "source");
     target = path.join(root, "target");
     fs.mkdirSync(source);
@@ -24,8 +24,8 @@ describe("Folder sync mirror entries", () => {
 
   afterEach(() => {
     if (!root) return;
-    const temporary = fs.realpathSync(os.tmpdir());
-    const relative = path.relative(temporary, fs.realpathSync(root));
+    const temporary = fs.realpathSync.native(os.tmpdir());
+    const relative = path.relative(temporary, fs.realpathSync.native(root));
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
       throw new Error("Fixture cleanup must remain inside its owned temporary directory.");
     }
