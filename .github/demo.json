@@ -1,18 +1,18 @@
 {
   "title": "folder-sync",
   "description": "Synchronize a sample folder and see the result in the editor.",
-  "recordedOn": "2026-11-22",
-  "sourceRevision": "6229cb18e46c01894647b088226669e5b60a7adf",
-  "themeSourceRevision": "e477cb9a3576f124b0d415183e8d608fbae0182e",
+  "recordedOn": "2026-12-16",
+  "sourceRevision": "c8371e03fc025b790763515d048dc6aa2e81017f",
+  "themeSourceRevision": "6c159686528467b975bd1d4bcc3acc79c8d63b12",
   "mode": "normal",
   "fontSettings": "default",
   "scenario": "demo.js",
-  "recipeHash": "a5632ae8ff2b7fef5ab57298c82d4db7c476e2f06e589d9abf83c493a75136b0",
+  "recipeHash": "2ddf03c2fd930a354b8d803de26cf2507e9cc4481fc54386fb44882aa01c3ba8",
   "environment": {
     "platform": "win32",
     "arch": "x64",
-    "electron": "45.4.1",
-    "chrome": "156.0.8078.100",
+    "electron": "45.7.0",
+    "chrome": "156.0.8078.129",
     "devicePixelRatio": 1,
     "locale": "en-GB",
     "fontFamily": "Fira Code, Menlo, DejaVu Sans Mono, Consolas, monospace",
@@ -21,40 +21,45 @@
   },
   "viewport": { "width": 1150, "height": 520 },
   "cornerRadius": 10,
-  "privacy": { "version": 1, "location": "workspace-scratch", "textChecked": true },
+  "privacy": { "version": 1, "location": "local-scratch", "textChecked": true },
   "sources": {
     "editor": {
-      "revision": "7b6738354efa2a2476fc0305bfcfd8a1ce7bf899",
+      "revision": "9cfda0bad7dfe570ddaf26fe918e42c8b2827fba",
       "dirty": true,
-      "workingTreeHash": "1f57c3b65f9683c94170c885b855750cbf89707e92daa20aea12d8470fef19c8"
+      "workingTreeHash": "edf6a5684dbad23c2d4878022f0486b834aaf1e918ef31ec028495d1ee9fbd8b"
     },
     "package": {
-      "revision": "6229cb18e46c01894647b088226669e5b60a7adf",
-      "dirty": true,
-      "workingTreeHash": "01dc998a5eca203759f8f7d207a388344e00d36c58a2f4d6bf74593b7b01022c"
+      "revision": "c8371e03fc025b790763515d048dc6aa2e81017f",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "folder-sync": {
-      "revision": "6229cb18e46c01894647b088226669e5b60a7adf",
-      "dirty": true,
-      "workingTreeHash": "01dc998a5eca203759f8f7d207a388344e00d36c58a2f4d6bf74593b7b01022c"
+      "revision": "c8371e03fc025b790763515d048dc6aa2e81017f",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "language-diff": {
+      "revision": "9cacbc84bb72164d3a928fc56677506277e79192",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "language-json": {
-      "revision": "19d8a98d2adeafc832e6c591131352b087d5a08b",
+      "revision": "0c2a8319ded05933552d360ac3df0ce1ed96f17e",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "notifications": {
-      "revision": "fb1f9b41740f917e51ccbc21e9a594848203915f",
+      "revision": "b9992db0c8360aa69c9c089e3d9883349a7c1e8e",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "one-theme": {
-      "revision": "e477cb9a3576f124b0d415183e8d608fbae0182e",
+      "revision": "6c159686528467b975bd1d4bcc3acc79c8d63b12",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "tree-view": {
-      "revision": "eadfaa36713bce73460c9fb3d5828348aa03cedb",
+      "revision": "b499de55399f2ed326916cdbe6f99cea55608500",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     }
@@ -79,7 +84,7 @@
       "label": "Synchronize a sample folder and see the result in the editor.",
       "width": 1150,
       "height": 520,
-      "sha256": "972cf8c6b1308e1891d8af33a448594c2a4e1247aea8dba21a7db793ab9d2fb0"
+      "sha256": "a201f2dac897b215e5372f91f15929cef7b422cbfa10a225717798af12b26df5"
     }
   ]
 }
