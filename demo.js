@@ -1,13 +1,16 @@
 // Authentic package usage. Run with lumine/script/demo.js; fixtures stay in demo/.
 module.exports = {
   version: 1,
-  dependencies: ["tree-view", "language-json", "notifications"],
+  dependencies: ["tree-view", "language-json", "language-diff", "notifications"],
   viewport: { width: 1150, height: 520 },
   async before() {},
   async prepare(context) {
     const { lumine, state, fixture, open, project } = context;
     lumine.config.set("folder-sync.storagePath", project);
-    require("node:fs").mkdirSync(fixture("sync-output"), { recursive: true });
+    const fs = require("node:fs");
+    fs.mkdirSync(fixture("sync-output"), { recursive: true });
+    fs.writeFileSync(fixture("sync-output/samples.csv"), "sample,amplitude\nA,0.1\n");
+    fs.writeFileSync(fixture("sync-output/old.csv"), "sample,amplitude\n");
     state.editor = await open("sync-source/.sync");
     await lumine.project.setPaths([fixture("sync-source")]);
   },
@@ -27,7 +30,7 @@ module.exports = {
           "tree selection for the sync configuration",
         );
         await folderSync.run();
-        document.querySelector("lumine-notification.success")?.click();
+        document.querySelector("lumine-notification.success .detail-toggle")?.click();
         for (const notice of document.querySelectorAll("lumine-notification.hint")) {
           if (notice.querySelector(".message")?.textContent.trim() === "Folder sync started...") {
             notice.click();
@@ -40,9 +43,9 @@ module.exports = {
         const visibleText = document.body.innerText;
         return Boolean(
           require("node:fs").existsSync(fixture("sync-output/samples.csv")) &&
-          document
-            .querySelector("lumine-notification.success")
-            ?.innerText.includes("Folder synced") &&
+          document.querySelector("lumine-notification.success .detail .syntax--inserted") &&
+          document.querySelector("lumine-notification.success .detail .syntax--changed") &&
+          document.querySelector("lumine-notification.success .detail .syntax--deleted") &&
           !visibleText.includes(project) &&
           !/[a-z]:[\\/]/i.test(visibleText),
         );

@@ -8,6 +8,7 @@ Copies new or changed files to the target and removes files that no longer exist
 
 - **One-way sync**: copies only new or changed files to target.
 - **Auto cleanup**: removes files from target that no longer exist in source.
+- **Sync details**: expand the completion notification to see new files (`+`), replacements (`!`) and removals (`-`) by relative path.
 - **Ignore extensions**: skip specific file types during sync.
 - **Open target**: uses the `open-external` service to open the target folder.
 

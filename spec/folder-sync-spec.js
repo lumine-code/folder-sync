@@ -211,11 +211,9 @@ describe("folder-sync", () => {
           detail: "Source and target folders must be separate; neither can contain the other.",
         });
       } else {
-        expect(mainModule.syncDir).toHaveBeenCalledWith(
-          physicalSource,
-          path.join(physicalParent, "backup"),
-          [],
-        );
+        const args = mainModule.syncDir.calls.first().args;
+        expect(args.slice(0, 3)).toEqual([physicalSource, path.join(physicalParent, "backup"), []]);
+        expect(typeof args[3]).toBe("function");
         expect(lumine.notifications.addError).not.toHaveBeenCalled();
       }
     });

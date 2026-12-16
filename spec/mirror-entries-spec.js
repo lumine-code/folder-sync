@@ -32,6 +32,48 @@ describe("Folder sync mirror entries", () => {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
 
+  it("reports only changed paths and groups nested removals with their directory", async () => {
+    const success = spyOn(lumine.notifications, "addSuccess");
+    fs.mkdirSync(path.join(source, "docs"));
+    fs.writeFileSync(path.join(source, "docs", "new.txt"), "new");
+    fs.writeFileSync(path.join(source, "ignored.log"), "skip");
+    fs.writeFileSync(path.join(source, "same"), "same");
+    fs.writeFileSync(path.join(target, "same"), "same");
+    fs.writeFileSync(path.join(source, "updated"), "new");
+    fs.writeFileSync(path.join(target, "updated"), "old");
+    fs.mkdirSync(path.join(target, "old"));
+    fs.writeFileSync(path.join(target, "old", "gone.txt"), "gone");
+
+    await main.run();
+
+    const [summary, options] = success.calls.mostRecent().args;
+    expect(summary).toBe("Folder synced (copied: 2, deleted: 2)");
+    expect(options.detailGrammar).toBe("source.diff");
+    expect(options.detailCollapsed).toBeTrue();
+    expect(options.dismissable).toBeTrue();
+    expect(options.detail.split("\n").sort()).toEqual(
+      ["+ docs/new.txt", "! updated", "- old/gone.txt", "- old/"].sort(),
+    );
+
+    success.calls.reset();
+    await main.run();
+    expect(success).toHaveBeenCalledOnceWith("Nothing to sync");
+  });
+
+  it("shows a single copied path immediately without exposing staging paths", async () => {
+    const success = spyOn(lumine.notifications, "addSuccess");
+    fs.mkdirSync(path.join(source, "entry"));
+    fs.writeFileSync(path.join(source, "entry", "new.txt"), "new child");
+    fs.writeFileSync(path.join(target, "entry"), "old file");
+    await main.run();
+    expect(success).toHaveBeenCalledOnceWith("Folder synced (copied: 1, deleted: 0)", {
+      detail: "+ entry/new.txt",
+      detailGrammar: "source.diff",
+      detailCollapsed: false,
+      dismissable: true,
+    });
+  });
+
   it("preserves ignored descendants when their source directory disappears", async () => {
     fs.mkdirSync(path.join(target, "old", "nested"), { recursive: true });
     fs.writeFileSync(path.join(target, "old", "nested", "keep.log"), "private log");
