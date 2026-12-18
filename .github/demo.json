@@ -1,8 +1,8 @@
 {
   "title": "folder-sync",
   "description": "Synchronize a sample folder and see the result in the editor.",
-  "recordedOn": "2026-12-16",
-  "sourceRevision": "c8371e03fc025b790763515d048dc6aa2e81017f",
+  "recordedOn": "2026-12-18",
+  "sourceRevision": "8bb56664d0ea0edf14cec9e839564fb45bff9fbd",
   "themeSourceRevision": "6c159686528467b975bd1d4bcc3acc79c8d63b12",
   "mode": "normal",
   "fontSettings": "default",
@@ -11,8 +11,8 @@
   "environment": {
     "platform": "win32",
     "arch": "x64",
-    "electron": "45.7.0",
-    "chrome": "156.0.8078.129",
+    "electron": "45.8.2",
+    "chrome": "156.0.8078.159",
     "devicePixelRatio": 1,
     "locale": "en-GB",
     "fontFamily": "Fira Code, Menlo, DejaVu Sans Mono, Consolas, monospace",
@@ -24,17 +24,17 @@
   "privacy": { "version": 1, "location": "local-scratch", "textChecked": true },
   "sources": {
     "editor": {
-      "revision": "9cfda0bad7dfe570ddaf26fe918e42c8b2827fba",
+      "revision": "9eaa43d967d0c20656e694baef45f173ead36d06",
       "dirty": true,
-      "workingTreeHash": "edf6a5684dbad23c2d4878022f0486b834aaf1e918ef31ec028495d1ee9fbd8b"
+      "workingTreeHash": "838cc5bb43c797c713983c25ec78c230f6327c68b10bb76d25ef61ff95d63614"
     },
     "package": {
-      "revision": "c8371e03fc025b790763515d048dc6aa2e81017f",
+      "revision": "8bb56664d0ea0edf14cec9e839564fb45bff9fbd",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "folder-sync": {
-      "revision": "c8371e03fc025b790763515d048dc6aa2e81017f",
+      "revision": "8bb56664d0ea0edf14cec9e839564fb45bff9fbd",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -49,9 +49,9 @@
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "notifications": {
-      "revision": "b9992db0c8360aa69c9c089e3d9883349a7c1e8e",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "13d62b5c9d681a71131efcdfac0afdeb22464667",
+      "dirty": true,
+      "workingTreeHash": "0a15607058a31d5192f9fbc1e332db8f8771e87158ee75ee245c4b91d07d1660"
     },
     "one-theme": {
       "revision": "6c159686528467b975bd1d4bcc3acc79c8d63b12",
@@ -84,7 +84,7 @@
       "label": "Synchronize a sample folder and see the result in the editor.",
       "width": 1150,
       "height": 520,
-      "sha256": "a201f2dac897b215e5372f91f15929cef7b422cbfa10a225717798af12b26df5"
+      "sha256": "80465bf2cf41e078176ad779808ae2e67e6657384010f8d78ea939a0943e9139"
     }
   ]
 }
