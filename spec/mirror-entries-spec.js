@@ -74,6 +74,36 @@ describe("Folder sync mirror entries", () => {
     });
   });
 
+  it("skips desktop.ini at every depth without excluding other ini files", async () => {
+    const success = spyOn(lumine.notifications, "addSuccess");
+    fs.writeFileSync(path.join(source, "desktop.ini"), "source");
+    fs.writeFileSync(path.join(source, "settings.ini"), "settings");
+    fs.mkdirSync(path.join(source, "docs"));
+    fs.mkdirSync(path.join(target, "docs"));
+    fs.writeFileSync(path.join(source, "docs", "Desktop.INI"), "new");
+    fs.writeFileSync(path.join(target, "docs", "Desktop.INI"), "local");
+    fs.mkdirSync(path.join(target, "old"));
+    fs.writeFileSync(path.join(target, "old", "desktop.ini"), "keep");
+
+    await main.run();
+
+    expect(fs.existsSync(path.join(target, "desktop.ini"))).toBeFalse();
+    expect(fs.readFileSync(path.join(target, "settings.ini"), "utf8")).toBe("settings");
+    expect(fs.readFileSync(path.join(target, "docs", "Desktop.INI"), "utf8")).toBe("local");
+    expect(fs.readFileSync(path.join(target, "old", "desktop.ini"), "utf8")).toBe("keep");
+    expect(success.calls.mostRecent().args[1].detail).toBe("+ settings.ini");
+  });
+
+  it("protects desktop.ini when a source file would replace its parent directory", async () => {
+    fs.writeFileSync(path.join(source, "entry"), "new file");
+    fs.mkdirSync(path.join(target, "entry"));
+    const desktop = path.join(target, "entry", "desktop.ini");
+    fs.writeFileSync(desktop, "local");
+    await main.run();
+    expect(fs.readFileSync(desktop, "utf8")).toBe("local");
+    expect(lumine.notifications.addError).toHaveBeenCalled();
+  });
+
   it("preserves ignored descendants when their source directory disappears", async () => {
     fs.mkdirSync(path.join(target, "old", "nested"), { recursive: true });
     fs.writeFileSync(path.join(target, "old", "nested", "keep.log"), "private log");

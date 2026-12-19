@@ -58,6 +58,8 @@ Options:
 - `name`: folder name inside `storagePath`,
 - `ignoreExts`: file extensions to ignore (optional).
 
+Folder Sync always skips `desktop.ini` in every folder, regardless of capitalization. It leaves existing copies in the target untouched.
+
 ## Services
 
 - `tree-view.selection`: consumed to read the selected entries that the commands operate on.
