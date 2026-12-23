@@ -24,6 +24,7 @@ describe("Folder Sync menu scope", () => {
     try {
       expect(commands(".list-item .name")).toEqual(["folder-sync:create"]);
       expect(commands('[data-name=".sync"] .name')).toEqual([
+        "folder-sync:configure",
         "folder-sync:run",
         "folder-sync:open",
       ]);

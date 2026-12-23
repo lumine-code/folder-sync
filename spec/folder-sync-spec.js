@@ -34,6 +34,41 @@ describe("folder-sync", () => {
     return configPath;
   }
 
+  it("saves the captured config without running sync or discarding extra settings", async () => {
+    const file = writeSyncConfig({ name: "old", custom: true });
+    selected = [file];
+    await mainModule.configure();
+    const panel = lumine.workspace.getModalPanels().find((p) => p.isVisible());
+    const form = panel.getItem();
+    selected = [];
+    await form.setValues({ mode: "target", destination: dstDir, ignore: ".tmp, log, tmp" });
+    form.confirm();
+    await Promise.all(mainModule.writes.values());
+    expect(JSON.parse(fs.readFileSync(file, "utf8"))).toEqual({
+      target: dstDir,
+      ignoreExts: ["tmp", "log"],
+      custom: true,
+    });
+    expect(fs.existsSync(dstDir)).toBeFalse();
+  });
+
+  it("does not overwrite a newer sync configuration", async () => {
+    const file = writeSyncConfig({ target: dstDir });
+    selected = [file];
+    await mainModule.configure();
+    const form = lumine.workspace
+      .getModalPanels()
+      .find((p) => p.isVisible())
+      .getItem();
+    writeSyncConfig({ name: "changed" });
+    form.confirm();
+    const [write] = await Promise.allSettled(mainModule.writes.values());
+    expect(write.status).toBe("rejected");
+    expect(form.getStatus().type).toBe("error");
+    expect(JSON.parse(fs.readFileSync(file, "utf8"))).toEqual({ name: "changed" });
+    await form.destroy();
+  });
+
   it("registers its commands", () => {
     const treeView = document.createElement("div");
     treeView.classList.add("tree-view");

@@ -23,13 +23,14 @@ To install `folder-sync` search for it in the Install pane of the Lumine setting
 Commands available in `.tree-view`:
 
 - `folder-sync:create`: create a `.sync` config in the selected folder,
+- `folder-sync:configure`: save the destination and ignored extensions without running a sync,
 - `folder-sync:run`: run sync using the selected `.sync` file,
 - `folder-sync:open`: open the target folder in the file manager.
 
 ## Usage
 
 1. Right-click a folder in tree-view and run `folder-sync:create`.
-2. Edit the `.sync` config file with your target path.
+2. Right-click the `.sync` file, choose **Configure Sync…** and enter a destination and any ignored extensions.
 3. Right-click the `.sync` file and run `folder-sync:run`.
 
 ## Configuration
