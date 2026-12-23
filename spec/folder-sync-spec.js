@@ -53,6 +53,7 @@ describe("folder-sync", () => {
   });
 
   it("does not overwrite a newer sync configuration", async () => {
+    spyOn(document, "hasFocus").and.returnValue(true);
     const file = writeSyncConfig({ target: dstDir });
     selected = [file];
     await mainModule.configure();
@@ -64,6 +65,7 @@ describe("folder-sync", () => {
     form.confirm();
     const [write] = await Promise.allSettled(mainModule.writes.values());
     expect(write.status).toBe("rejected");
+    expect(form.getElement().contains(document.activeElement)).toBeTrue();
     expect(form.getStatus().type).toBe("error");
     expect(JSON.parse(fs.readFileSync(file, "utf8"))).toEqual({ name: "changed" });
     await form.destroy();
