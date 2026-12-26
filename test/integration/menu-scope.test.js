@@ -1,4 +1,6 @@
-const menu = require("../menus/main.json");
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const menu = require("../../menus/main.json");
 
 describe("Folder Sync menu scope", () => {
   it("offers configuration creation only on folder headers and retains sync-file actions", () => {
@@ -14,7 +16,7 @@ describe("Folder Sync menu scope", () => {
           </ul>
         </li>
       </ul>`;
-    jasmine.attachToDOM(tree);
+    globalThis.attachToDOM(tree);
     const registration = lumine.contextMenu.add(menu["context-menu"]);
     const commands = (selector) =>
       lumine.contextMenu
@@ -22,13 +24,13 @@ describe("Folder Sync menu scope", () => {
         .map((item) => item.command)
         .filter((command) => command?.startsWith("folder-sync:"));
     try {
-      expect(commands(".list-item .name")).toEqual(["folder-sync:create"]);
-      expect(commands('[data-name=".sync"] .name')).toEqual([
+      assert.deepEqual(commands(".list-item .name"), ["folder-sync:create"]);
+      assert.deepEqual(commands('[data-name=".sync"] .name'), [
         "folder-sync:configure",
         "folder-sync:run",
         "folder-sync:open",
       ]);
-      expect(commands('[data-name="other.txt"] .name')).toEqual([]);
+      assert.deepEqual(commands('[data-name="other.txt"] .name'), []);
     } finally {
       registration.dispose();
       tree.remove();

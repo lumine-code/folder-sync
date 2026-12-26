@@ -34,7 +34,7 @@ jobs:
         run: npm pack --dry-run
 
   integration:
-    # Run the Jasmine spec suite inside a real Lumine build; the specs exercise
+    # Run node:test integrations inside a real Lumine build; the specs exercise
     # the editor runtime (text editors, modal panels, and command dispatch).
     name: Lumine integration specs on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -47,7 +47,6 @@ jobs:
       run:
         shell: bash
     env:
-      LUMINE_JASMINE_REPORTER: list
       LUMINE_DISABLE_SHELLING_OUT_FOR_ENVIRONMENT: "true"
       TEMP: ${{ github.workspace }}/folder-sync-spec-tmp
       TMP: ${{ github.workspace }}/folder-sync-spec-tmp
@@ -94,7 +93,7 @@ jobs:
       - name: Rebuild native modules for Electron
         working-directory: lumine
         run: npm run build
-      - name: Run the Jasmine spec suite
+      - name: Run node:test integrations
         working-directory: lumine
         timeout-minutes: 20
         run: |
@@ -103,7 +102,7 @@ jobs:
           export TMPDIR="$TEMP"
           mkdir -p "$LUMINE_HOME" "$TEMP"
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run --auto-servernum npm start -- --test ../folder-sync/spec
+            xvfb-run --auto-servernum node script/test-renderer.js ../folder-sync/test/integration
           else
-            npm start -- --test ../folder-sync/spec
+            node script/test-renderer.js ../folder-sync/test/integration
           fi

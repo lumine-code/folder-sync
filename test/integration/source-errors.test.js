@@ -1,3 +1,6 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const path = require("node:path");
 const os = require("node:os");
@@ -31,7 +34,7 @@ describe("Folder Sync source availability safety", () => {
     fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
 
-  it("keeps real destination data when the source existence check returns EACCES", async () => {
+  it("keeps real destination data when the source existence check returns EACCES", async (t) => {
     const sourceFile = path.join(source, "keep.txt"),
       targetFile = path.join(target, "keep.txt");
     fs.writeFileSync(sourceFile, "valuable mirrored data");
@@ -41,7 +44,7 @@ describe("Folder Sync source availability safety", () => {
     const key = (file) =>
       process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file);
     let injected = 0;
-    const check = spyOn(fs.promises, "access").and.callFake((file, ...args) => {
+    const check = t.mock.method(fs.promises, "access", (file, ...args) => {
       if (key(file) === key(canonicalSource)) {
         injected++;
         return Promise.reject(
@@ -50,35 +53,46 @@ describe("Folder Sync source availability safety", () => {
       }
       return access(file, ...args);
     });
-    const error = spyOn(lumine.notifications, "addError");
+    const error = t.mock.method(lumine.notifications, "addError", () => {});
 
     await main.run();
 
-    expect(check).withContext(JSON.stringify(check.calls.allArgs())).toHaveBeenCalled();
-    expect(injected)
-      .withContext(JSON.stringify({ canonicalSource, calls: check.calls.allArgs() }))
-      .toBeGreaterThan(0);
-    expect(fs.existsSync(targetFile)).toBe(true);
+    assert.ok(
+      check.mock.callCount() > 0,
+      JSON.stringify(check.mock.calls.map((call) => call.arguments)),
+    );
+    assert.ok(
+      injected > 0,
+      JSON.stringify({ canonicalSource, calls: check.mock.calls.map((call) => call.arguments) }),
+    );
+    assert.equal(fs.existsSync(targetFile), true);
     if (fs.existsSync(targetFile))
-      expect(fs.readFileSync(targetFile, "utf8")).toBe("valuable mirrored data");
-    expect(error).toHaveBeenCalledWith("Sync failed", { detail: "Source permission unavailable" });
+      assert.equal(fs.readFileSync(targetFile, "utf8"), "valuable mirrored data");
+    assert.ok(
+      error.mock.calls.some((call) =>
+        isDeepStrictEqual(call.arguments, [
+          "Sync failed",
+          { detail: "Source permission unavailable" },
+        ]),
+      ),
+    );
   });
 
-  it("refuses a documented absolute-target violation before any copy or cleanup", async () => {
+  it("refuses a documented absolute-target violation before any copy or cleanup", async (t) => {
     fs.writeFileSync(config, JSON.stringify({ target: "folder-relative-control-do-not-create" }));
-    const copy = spyOn(main, "syncDir").and.resolveTo(0);
-    const cleanup = spyOn(main, "deleteExtras").and.resolveTo(0);
-    const error = spyOn(lumine.notifications, "addError");
+    const copy = t.mock.method(main, "syncDir", async () => 0);
+    const cleanup = t.mock.method(main, "deleteExtras", async () => 0);
+    const error = t.mock.method(lumine.notifications, "addError", () => {});
 
     await main.run();
 
-    expect(copy).not.toHaveBeenCalled();
-    expect(cleanup).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalled();
+    assert.equal(copy.mock.callCount(), 0);
+    assert.equal(cleanup.mock.callCount(), 0);
+    assert.ok(error.mock.callCount() > 0);
   });
 
   for (const mode of ["relative-storage", "escaping-name"]) {
-    it(`refuses ${mode} before touching any target`, async () => {
+    it(`refuses ${mode} before touching any target`, async (t) => {
       lumine.config.set(
         "folder-sync.storagePath",
         mode === "relative-storage"
@@ -89,15 +103,15 @@ describe("Folder Sync source availability safety", () => {
         config,
         JSON.stringify({ name: mode === "escaping-name" ? "../escaped" : "backup" }),
       );
-      const copy = spyOn(main, "syncDir").and.resolveTo(0);
-      const cleanup = spyOn(main, "deleteExtras").and.resolveTo(0);
-      const error = spyOn(lumine.notifications, "addError");
+      const copy = t.mock.method(main, "syncDir", async () => 0);
+      const cleanup = t.mock.method(main, "deleteExtras", async () => 0);
+      const error = t.mock.method(lumine.notifications, "addError", () => {});
 
       await main.run();
 
-      expect(copy).not.toHaveBeenCalled();
-      expect(cleanup).not.toHaveBeenCalled();
-      expect(error).toHaveBeenCalled();
+      assert.equal(copy.mock.callCount(), 0);
+      assert.equal(cleanup.mock.callCount(), 0);
+      assert.ok(error.mock.callCount() > 0);
     });
   }
 });

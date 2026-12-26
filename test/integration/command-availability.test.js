@@ -1,8 +1,10 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { CompositeDisposable } = require("lumine");
 describe("Folder Sync command availability", () => {
   let main, target, leases, snapshot;
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     main = (await lumine.packages.activatePackage("folder-sync")).mainModule;
     target = document.createElement("div");
     target.className = "tree-view";
@@ -24,15 +26,15 @@ describe("Folder Sync command availability", () => {
   });
   it("distinguishes selected folders, sync configs and required external service", () => {
     const has = (id) => lumine.commands.canDispatch(target, "folder-sync:" + id);
-    expect(has("create")).toBe(false);
-    expect(has("run")).toBe(false);
+    assert.equal(has("create"), false);
+    assert.equal(has("run"), false);
     snapshot = { count: 1, entries: [{ path: "/project", kind: "directory" }] };
-    expect(has("create")).toBe(true);
-    expect(has("run")).toBe(false);
+    assert.equal(has("create"), true);
+    assert.equal(has("run"), false);
     snapshot = { count: 1, entries: [{ path: "/project/.sync", kind: "file" }] };
-    expect(has("run")).toBe(true);
-    expect(has("open")).toBe(false);
+    assert.equal(has("run"), true);
+    assert.equal(has("open"), false);
     leases.add(main.consumeOpenExternal({ openExternal() {} }));
-    expect(has("open")).toBe(true);
+    assert.equal(has("open"), true);
   });
 });

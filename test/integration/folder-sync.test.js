@@ -1,3 +1,6 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -7,7 +10,7 @@ describe("folder-sync", () => {
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     ({ mainModule } = await lumine.packages.activatePackage("folder-sync"));
 
     tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "folder-sync-spec-")));
@@ -44,16 +47,16 @@ describe("folder-sync", () => {
     await form.setValues({ mode: "target", destination: dstDir, ignore: ".tmp, log, tmp" });
     form.confirm();
     await Promise.all(mainModule.writes.values());
-    expect(JSON.parse(fs.readFileSync(file, "utf8"))).toEqual({
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), {
       target: dstDir,
       ignoreExts: ["tmp", "log"],
       custom: true,
     });
-    expect(fs.existsSync(dstDir)).toBeFalse();
+    assert.equal(fs.existsSync(dstDir), false);
   });
 
-  it("does not overwrite a newer sync configuration", async () => {
-    spyOn(document, "hasFocus").and.returnValue(true);
+  it("does not overwrite a newer sync configuration", async (t) => {
+    t.mock.method(document, "hasFocus", () => true);
     const file = writeSyncConfig({ target: dstDir });
     selected = [file];
     await mainModule.configure();
@@ -64,10 +67,10 @@ describe("folder-sync", () => {
     writeSyncConfig({ name: "changed" });
     form.confirm();
     const [write] = await Promise.allSettled(mainModule.writes.values());
-    expect(write.status).toBe("rejected");
-    expect(form.getElement().contains(document.activeElement)).toBeTrue();
-    expect(form.getStatus().type).toBe("error");
-    expect(JSON.parse(fs.readFileSync(file, "utf8"))).toEqual({ name: "changed" });
+    assert.equal(write.status, "rejected");
+    assert.equal(form.getElement().contains(document.activeElement), true);
+    assert.equal(form.getStatus().type, "error");
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), { name: "changed" });
     await form.destroy();
   });
 
@@ -78,24 +81,24 @@ describe("folder-sync", () => {
     const commands = lumine.commands
       .findCommands({ target: treeView })
       .map((command) => command.name);
-    expect(commands).toContain("folder-sync:create");
-    expect(commands).toContain("folder-sync:run");
-    expect(commands).toContain("folder-sync:open");
+    assert.ok(commands.includes("folder-sync:create"));
+    assert.ok(commands.includes("folder-sync:run"));
+    assert.ok(commands.includes("folder-sync:open"));
   });
 
-  it("does not synchronize a stale tree selection from another focused surface", async () => {
+  it("does not synchronize a stale tree selection from another focused surface", async (t) => {
     selected = [writeSyncConfig({ target: dstDir })];
-    spyOn(mainModule, "run").and.resolveTo();
-    expect(lumine.commands.canDispatch(workspaceElement, "folder-sync:run")).toBe(false);
+    t.mock.method(mainModule, "run", async () => {});
+    assert.equal(lumine.commands.canDispatch(workspaceElement, "folder-sync:run"), false);
     const tree = document.createElement("div");
     tree.className = "tree-view";
     workspaceElement.appendChild(tree);
-    expect(lumine.commands.canDispatch(tree, "folder-sync:run")).toBe(true);
+    assert.equal(lumine.commands.canDispatch(tree, "folder-sync:run"), true);
 
     await lumine.commands.dispatch(workspaceElement, "folder-sync:run");
-    expect(mainModule.run).not.toHaveBeenCalled();
+    assert.equal(mainModule.run.mock.callCount(), 0);
     await lumine.commands.dispatch(tree, "folder-sync:run");
-    expect(mainModule.run).toHaveBeenCalledTimes(1);
+    assert.equal(mainModule.run.mock.callCount(), 1);
   });
 
   describe("folder-sync:create", () => {
@@ -105,44 +108,52 @@ describe("folder-sync", () => {
       await mainModule.create();
 
       const configPath = path.join(selected[0], ".sync");
-      expect(fs.existsSync(configPath)).toBe(true);
+      assert.equal(fs.existsSync(configPath), true);
       const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-      expect(config.name).toBe(path.basename(selected[0]));
+      assert.equal(config.name, path.basename(selected[0]));
     });
 
-    it("refuses to overwrite an existing .sync", async () => {
+    it("refuses to overwrite an existing .sync", async (t) => {
       lumine.project.setPaths([srcDir]);
       selected = [lumine.project.getPaths()[0]];
       writeSyncConfig({ name: "existing" });
-      spyOn(lumine.notifications, "addError");
+      t.mock.method(lumine.notifications, "addError", () => {});
       await mainModule.create();
 
-      expect(lumine.notifications.addError).toHaveBeenCalled();
+      assert.ok(lumine.notifications.addError.mock.callCount() > 0);
       const config = JSON.parse(fs.readFileSync(path.join(selected[0], ".sync"), "utf8"));
-      expect(config.name).toBe("existing");
+      assert.equal(config.name, "existing");
     });
 
-    it("does not overwrite a .sync claimed as creation starts", async () => {
+    it("does not overwrite a .sync claimed as creation starts", async (t) => {
       lumine.project.setPaths([srcDir]);
       selected = [lumine.project.getPaths()[0]];
       const write = fs.promises.writeFile.bind(fs.promises);
       const config = path.join(selected[0], ".sync");
-      spyOn(fs.promises, "writeFile").and.callFake((file, ...args) => {
+      t.mock.method(fs.promises, "writeFile", (file, ...args) => {
         if (file === config) fs.writeFileSync(config, "concurrent config");
         return write(file, ...args);
       });
-      spyOn(lumine.notifications, "addError");
+      t.mock.method(lumine.notifications, "addError", () => {});
       await mainModule.create();
-      expect(fs.readFileSync(config, "utf8")).toBe("concurrent config");
-      expect(lumine.notifications.addError).toHaveBeenCalledWith(".sync already exists", {
-        detail: config,
-      });
+      assert.equal(fs.readFileSync(config, "utf8"), "concurrent config");
+      assert.ok(
+        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+          lumine.notifications.addError.mock.calls,
+          [
+            ".sync already exists",
+            {
+              detail: config,
+            },
+          ],
+        ),
+      );
     });
   });
 
   describe("folder-sync:run", () => {
     for (const name of [".", "nested/..", "alias"]) {
-      it(`keeps a named mirror strictly inside its storage directory for ${name}`, async () => {
+      it(`keeps a named mirror strictly inside its storage directory for ${name}`, async (t) => {
         const storage = path.join(tempDir, "storage");
         fs.mkdirSync(storage);
         fs.mkdirSync(dstDir);
@@ -156,17 +167,17 @@ describe("folder-sync", () => {
           );
         lumine.config.set("folder-sync.storagePath", storage);
         selected = [writeSyncConfig({ name })];
-        spyOn(lumine.notifications, "addError");
-        const copy = spyOn(mainModule, "syncDir").and.callThrough();
+        t.mock.method(lumine.notifications, "addError", () => {});
+        const copy = t.mock.method(mainModule, "syncDir");
         await mainModule.run();
-        expect(copy).not.toHaveBeenCalled();
-        expect(lumine.notifications.addError).toHaveBeenCalled();
-        expect(fs.readFileSync(protectedFile, "utf8")).toBe("keep");
+        assert.equal(copy.mock.callCount(), 0);
+        assert.ok(lumine.notifications.addError.mock.callCount() > 0);
+        assert.equal(fs.readFileSync(protectedFile, "utf8"), "keep");
       });
     }
 
     for (const target of ["same", "ancestor", "new-child", "existing-child"]) {
-      it(`refuses a ${target} target before copying or deleting anything`, async () => {
+      it(`refuses a ${target} target before copying or deleting anything`, async (t) => {
         const targetPath =
           target === "same"
             ? srcDir
@@ -177,37 +188,46 @@ describe("folder-sync", () => {
         const sourceFile = path.join(srcDir, "keep.txt");
         fs.writeFileSync(sourceFile, "keep");
         selected = [writeSyncConfig({ target: targetPath })];
-        spyOn(mainModule, "syncDir");
-        spyOn(mainModule, "deleteExtras");
-        spyOn(lumine.notifications, "addError");
+        t.mock.method(mainModule, "syncDir", () => {});
+        t.mock.method(mainModule, "deleteExtras", () => {});
+        t.mock.method(lumine.notifications, "addError", () => {});
 
         await mainModule.run();
 
-        expect(mainModule.syncDir).not.toHaveBeenCalled();
-        expect(mainModule.deleteExtras).not.toHaveBeenCalled();
-        expect(lumine.notifications.addError).toHaveBeenCalledWith("Sync failed", {
-          detail: "Source and target folders must be separate; neither can contain the other.",
-        });
-        expect(fs.readFileSync(sourceFile, "utf8")).toBe("keep");
-        if (target === "new-child") expect(fs.existsSync(targetPath)).toBe(false);
+        assert.equal(mainModule.syncDir.mock.callCount(), 0);
+        assert.equal(mainModule.deleteExtras.mock.callCount(), 0);
+        assert.ok(
+          ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+            lumine.notifications.addError.mock.calls,
+            [
+              "Sync failed",
+              {
+                detail:
+                  "Source and target folders must be separate; neither can contain the other.",
+              },
+            ],
+          ),
+        );
+        assert.equal(fs.readFileSync(sourceFile, "utf8"), "keep");
+        if (target === "new-child") assert.equal(fs.existsSync(targetPath), false);
       });
     }
 
-    it("resolves symlink ancestors before checking a new target", async () => {
+    it("resolves symlink ancestors before checking a new target", async (t) => {
       const aliasPath = path.join(tempDir, "source-alias");
       fs.symlinkSync(srcDir, aliasPath, process.platform === "win32" ? "junction" : "dir");
       const targetPath = path.join(aliasPath, "new", "backup");
       selected = [writeSyncConfig({ target: targetPath })];
-      spyOn(mainModule, "syncDir");
-      spyOn(mainModule, "deleteExtras");
-      spyOn(lumine.notifications, "addError");
+      t.mock.method(mainModule, "syncDir", () => {});
+      t.mock.method(mainModule, "deleteExtras", () => {});
+      t.mock.method(lumine.notifications, "addError", () => {});
 
       await mainModule.run();
 
-      expect(mainModule.syncDir).not.toHaveBeenCalled();
-      expect(mainModule.deleteExtras).not.toHaveBeenCalled();
-      expect(lumine.notifications.addError).toHaveBeenCalled();
-      expect(fs.existsSync(targetPath)).toBe(false);
+      assert.equal(mainModule.syncDir.mock.callCount(), 0);
+      assert.equal(mainModule.deleteExtras.mock.callCount(), 0);
+      assert.ok(lumine.notifications.addError.mock.callCount() > 0);
+      assert.equal(fs.existsSync(targetPath), false);
     });
 
     it("allows a sibling whose name starts with the source folder name", async () => {
@@ -217,10 +237,10 @@ describe("folder-sync", () => {
 
       await mainModule.run();
 
-      expect(fs.readFileSync(path.join(targetPath, "keep.txt"), "utf8")).toBe("keep");
+      assert.equal(fs.readFileSync(path.join(targetPath, "keep.txt"), "utf8"), "keep");
     });
 
-    it("resolves parent traversal after a junction before checking containment", async () => {
+    it("resolves parent traversal after a junction before checking containment", async (t) => {
       fs.mkdirSync(path.join(srcDir, "nested"));
       fs.mkdirSync(dstDir);
       const aliasPath = path.join(dstDir, "source-alias");
@@ -233,29 +253,42 @@ describe("folder-sync", () => {
       const physicalParent = await fs.promises.realpath(parentTraversal);
       const physicalSource = await fs.promises.realpath(srcDir);
       selected = [writeSyncConfig({ target: `${parentTraversal}${path.sep}backup` })];
-      spyOn(mainModule, "syncDir");
-      spyOn(mainModule, "deleteExtras");
-      spyOn(lumine.notifications, "addError");
+      t.mock.method(mainModule, "syncDir", () => {});
+      t.mock.method(mainModule, "deleteExtras", () => {});
+      t.mock.method(lumine.notifications, "addError", () => {});
 
       await mainModule.run();
 
       // Windows resolves junction/.. before following the junction; POSIX
       // resolves it afterwards. Validate against the platform's real target.
       if (physicalParent === physicalSource) {
-        expect(mainModule.syncDir).not.toHaveBeenCalled();
-        expect(mainModule.deleteExtras).not.toHaveBeenCalled();
-        expect(lumine.notifications.addError).toHaveBeenCalledWith("Sync failed", {
-          detail: "Source and target folders must be separate; neither can contain the other.",
-        });
+        assert.equal(mainModule.syncDir.mock.callCount(), 0);
+        assert.equal(mainModule.deleteExtras.mock.callCount(), 0);
+        assert.ok(
+          ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+            lumine.notifications.addError.mock.calls,
+            [
+              "Sync failed",
+              {
+                detail:
+                  "Source and target folders must be separate; neither can contain the other.",
+              },
+            ],
+          ),
+        );
       } else {
-        const args = mainModule.syncDir.calls.first().args;
-        expect(args.slice(0, 3)).toEqual([physicalSource, path.join(physicalParent, "backup"), []]);
-        expect(typeof args[3]).toBe("function");
-        expect(lumine.notifications.addError).not.toHaveBeenCalled();
+        const args = mainModule.syncDir.mock.calls.at(0).arguments;
+        assert.deepEqual(args.slice(0, 3), [
+          physicalSource,
+          path.join(physicalParent, "backup"),
+          [],
+        ]);
+        assert.equal(typeof args[3], "function");
+        assert.equal(lumine.notifications.addError.mock.callCount(), 0);
       }
     });
 
-    it("refuses a nested target junction before writing outside the target", async () => {
+    it("refuses a nested target junction before writing outside the target", async (t) => {
       const outsideDir = path.join(tempDir, "outside");
       fs.mkdirSync(outsideDir);
       const outsideFile = path.join(outsideDir, "keep.txt");
@@ -269,16 +302,16 @@ describe("folder-sync", () => {
         process.platform === "win32" ? "junction" : "dir",
       );
       selected = [writeSyncConfig({ target: dstDir })];
-      spyOn(mainModule, "syncDir");
-      spyOn(mainModule, "deleteExtras");
-      spyOn(lumine.notifications, "addError");
+      t.mock.method(mainModule, "syncDir", () => {});
+      t.mock.method(mainModule, "deleteExtras", () => {});
+      t.mock.method(lumine.notifications, "addError", () => {});
 
       await mainModule.run();
 
-      expect(mainModule.syncDir).not.toHaveBeenCalled();
-      expect(mainModule.deleteExtras).not.toHaveBeenCalled();
-      expect(lumine.notifications.addError).toHaveBeenCalled();
-      expect(fs.readFileSync(outsideFile, "utf8")).toBe("original");
+      assert.equal(mainModule.syncDir.mock.callCount(), 0);
+      assert.equal(mainModule.deleteExtras.mock.callCount(), 0);
+      assert.ok(lumine.notifications.addError.mock.callCount() > 0);
+      assert.equal(fs.readFileSync(outsideFile, "utf8"), "original");
     });
 
     it("allows a top-level target alias to a separate directory", async () => {
@@ -290,7 +323,7 @@ describe("folder-sync", () => {
 
       await mainModule.run();
 
-      expect(fs.readFileSync(path.join(dstDir, "keep.txt"), "utf8")).toBe("keep");
+      assert.equal(fs.readFileSync(path.join(dstDir, "keep.txt"), "utf8"), "keep");
     });
 
     it("copies new files to the target", async () => {
@@ -301,9 +334,9 @@ describe("folder-sync", () => {
 
       await mainModule.run();
 
-      expect(fs.readFileSync(path.join(dstDir, "a.txt"), "utf8")).toBe("alpha");
-      expect(fs.readFileSync(path.join(dstDir, "nested", "b.txt"), "utf8")).toBe("beta");
-      expect(fs.existsSync(path.join(dstDir, ".sync"))).toBe(false);
+      assert.equal(fs.readFileSync(path.join(dstDir, "a.txt"), "utf8"), "alpha");
+      assert.equal(fs.readFileSync(path.join(dstDir, "nested", "b.txt"), "utf8"), "beta");
+      assert.equal(fs.existsSync(path.join(dstDir, ".sync")), false);
     });
 
     it("removes target files that no longer exist in the source", async () => {
@@ -316,9 +349,9 @@ describe("folder-sync", () => {
 
       await mainModule.run();
 
-      expect(fs.existsSync(path.join(dstDir, "keep.txt"))).toBe(true);
-      expect(fs.existsSync(path.join(dstDir, "stale.txt"))).toBe(false);
-      expect(fs.existsSync(path.join(dstDir, "stale-dir"))).toBe(false);
+      assert.equal(fs.existsSync(path.join(dstDir, "keep.txt")), true);
+      assert.equal(fs.existsSync(path.join(dstDir, "stale.txt")), false);
+      assert.equal(fs.existsSync(path.join(dstDir, "stale-dir")), false);
     });
 
     it("skips ignored extensions", async () => {
@@ -328,8 +361,8 @@ describe("folder-sync", () => {
 
       await mainModule.run();
 
-      expect(fs.existsSync(path.join(dstDir, "app.js"))).toBe(true);
-      expect(fs.existsSync(path.join(dstDir, "debug.log"))).toBe(false);
+      assert.equal(fs.existsSync(path.join(dstDir, "app.js")), true);
+      assert.equal(fs.existsSync(path.join(dstDir, "debug.log")), false);
     });
 
     it("builds the target from storagePath and name", async () => {
@@ -339,38 +372,40 @@ describe("folder-sync", () => {
 
       await mainModule.run();
 
-      expect(fs.readFileSync(path.join(tempDir, "by-name", "a.txt"), "utf8")).toBe("alpha");
+      assert.equal(fs.readFileSync(path.join(tempDir, "by-name", "a.txt"), "utf8"), "alpha");
     });
 
-    it("rejects a selection that is not a .sync file", async () => {
+    it("rejects a selection that is not a .sync file", async (t) => {
       const other = path.join(srcDir, "not-sync.json");
       fs.writeFileSync(other, "{}");
       selected = [other];
-      spyOn(lumine.notifications, "addError");
+      t.mock.method(lumine.notifications, "addError", () => {});
 
       await mainModule.run();
 
-      expect(lumine.notifications.addError).toHaveBeenCalled();
-      expect(fs.existsSync(dstDir)).toBe(false);
+      assert.ok(lumine.notifications.addError.mock.callCount() > 0);
+      assert.equal(fs.existsSync(dstDir), false);
     });
   });
 
   describe("folder-sync:open", () => {
-    it("opens the target through the open-external service", async () => {
-      const openExternal = jasmine.createSpy("openExternal");
+    it("opens the target through the open-external service", async (t) => {
+      const openExternal = t.mock.fn();
       mainModule.consumeOpenExternal({ openExternal });
       selected = [writeSyncConfig({ target: dstDir })];
 
       await mainModule.open();
 
-      expect(openExternal).toHaveBeenCalledWith(dstDir);
+      assert.ok(
+        openExternal.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [dstDir])),
+      );
     });
 
     it("clears the service when the provider is disposed", () => {
       const disposable = mainModule.consumeOpenExternal({ openExternal() {} });
-      expect(mainModule.openExternal).not.toBeNull();
+      assert.notEqual(mainModule.openExternal, null);
       disposable.dispose();
-      expect(mainModule.openExternal).toBeNull();
+      assert.equal(mainModule.openExternal, null);
     });
   });
 });

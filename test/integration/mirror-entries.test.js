@@ -1,3 +1,6 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -5,11 +8,11 @@ const path = require("path");
 describe("Folder sync mirror entries", () => {
   let root, source, target, main;
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"]) {
-      spyOn(lumine.shell, method).and.resolveTo();
+      t.mock.method(lumine.shell, method, async () => {});
     }
-    spyOn(lumine.application, "openWindow").and.resolveTo();
+    t.mock.method(lumine.application, "openWindow", async () => {});
     ({ mainModule: main } = await lumine.packages.activatePackage("folder-sync"));
     root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "folder-sync-mirror-")));
     source = path.join(root, "source");
@@ -19,7 +22,7 @@ describe("Folder sync mirror entries", () => {
     const config = path.join(source, ".sync");
     fs.writeFileSync(config, JSON.stringify({ target, ignoreExts: ["log"] }));
     main.consumeTreeViewSelection({ selectedPaths: () => [config] });
-    spyOn(lumine.notifications, "addError");
+    t.mock.method(lumine.notifications, "addError", () => {});
   });
 
   afterEach(() => {
@@ -32,8 +35,8 @@ describe("Folder sync mirror entries", () => {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
 
-  it("reports only changed paths and groups nested removals with their directory", async () => {
-    const success = spyOn(lumine.notifications, "addSuccess");
+  it("reports only changed paths and groups nested removals with their directory", async (t) => {
+    const success = t.mock.method(lumine.notifications, "addSuccess", () => {});
     fs.mkdirSync(path.join(source, "docs"));
     fs.writeFileSync(path.join(source, "docs", "new.txt"), "new");
     fs.writeFileSync(path.join(source, "ignored.log"), "skip");
@@ -46,36 +49,48 @@ describe("Folder sync mirror entries", () => {
 
     await main.run();
 
-    const [summary, options] = success.calls.mostRecent().args;
-    expect(summary).toBe("Folder synced (copied: 2, deleted: 2)");
-    expect(options.detailGrammar).toBe("source.diff");
-    expect(options.detailCollapsed).toBeTrue();
-    expect(options.dismissable).toBeTrue();
-    expect(options.detail.split("\n").sort()).toEqual(
+    const [summary, options] = success.mock.calls.at(-1).arguments;
+    assert.equal(summary, "Folder synced (copied: 2, deleted: 2)");
+    assert.equal(options.detailGrammar, "source.diff");
+    assert.equal(options.detailCollapsed, true);
+    assert.equal(options.dismissable, true);
+    assert.deepEqual(
+      options.detail.split("\n").sort(),
       ["+ docs/new.txt", "! updated", "- old/gone.txt", "- old/"].sort(),
     );
 
-    success.calls.reset();
+    success.mock.resetCalls();
     await main.run();
-    expect(success).toHaveBeenCalledOnceWith("Nothing to sync");
+    assert.deepEqual(
+      success.mock.calls.map((call) => call.arguments),
+      [["Nothing to sync"]],
+    );
   });
 
-  it("shows a single copied path immediately without exposing staging paths", async () => {
-    const success = spyOn(lumine.notifications, "addSuccess");
+  it("shows a single copied path immediately without exposing staging paths", async (t) => {
+    const success = t.mock.method(lumine.notifications, "addSuccess", () => {});
     fs.mkdirSync(path.join(source, "entry"));
     fs.writeFileSync(path.join(source, "entry", "new.txt"), "new child");
     fs.writeFileSync(path.join(target, "entry"), "old file");
     await main.run();
-    expect(success).toHaveBeenCalledOnceWith("Folder synced (copied: 1, deleted: 0)", {
-      detail: "+ entry/new.txt",
-      detailGrammar: "source.diff",
-      detailCollapsed: false,
-      dismissable: true,
-    });
+    assert.deepEqual(
+      success.mock.calls.map((call) => call.arguments),
+      [
+        [
+          "Folder synced (copied: 1, deleted: 0)",
+          {
+            detail: "+ entry/new.txt",
+            detailGrammar: "source.diff",
+            detailCollapsed: false,
+            dismissable: true,
+          },
+        ],
+      ],
+    );
   });
 
-  it("skips desktop.ini at every depth without excluding other ini files", async () => {
-    const success = spyOn(lumine.notifications, "addSuccess");
+  it("skips desktop.ini at every depth without excluding other ini files", async (t) => {
+    const success = t.mock.method(lumine.notifications, "addSuccess", () => {});
     fs.writeFileSync(path.join(source, "desktop.ini"), "source");
     fs.writeFileSync(path.join(source, "settings.ini"), "settings");
     fs.mkdirSync(path.join(source, "docs"));
@@ -87,11 +102,11 @@ describe("Folder sync mirror entries", () => {
 
     await main.run();
 
-    expect(fs.existsSync(path.join(target, "desktop.ini"))).toBeFalse();
-    expect(fs.readFileSync(path.join(target, "settings.ini"), "utf8")).toBe("settings");
-    expect(fs.readFileSync(path.join(target, "docs", "Desktop.INI"), "utf8")).toBe("local");
-    expect(fs.readFileSync(path.join(target, "old", "desktop.ini"), "utf8")).toBe("keep");
-    expect(success.calls.mostRecent().args[1].detail).toBe("+ settings.ini");
+    assert.equal(fs.existsSync(path.join(target, "desktop.ini")), false);
+    assert.equal(fs.readFileSync(path.join(target, "settings.ini"), "utf8"), "settings");
+    assert.equal(fs.readFileSync(path.join(target, "docs", "Desktop.INI"), "utf8"), "local");
+    assert.equal(fs.readFileSync(path.join(target, "old", "desktop.ini"), "utf8"), "keep");
+    assert.equal(success.mock.calls.at(-1).arguments[1].detail, "+ settings.ini");
   });
 
   it("protects desktop.ini when a source file would replace its parent directory", async () => {
@@ -100,8 +115,8 @@ describe("Folder sync mirror entries", () => {
     const desktop = path.join(target, "entry", "desktop.ini");
     fs.writeFileSync(desktop, "local");
     await main.run();
-    expect(fs.readFileSync(desktop, "utf8")).toBe("local");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.equal(fs.readFileSync(desktop, "utf8"), "local");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
   });
 
   it("preserves ignored descendants when their source directory disappears", async () => {
@@ -110,10 +125,10 @@ describe("Folder sync mirror entries", () => {
     fs.writeFileSync(path.join(target, "old", "nested", "stale.txt"), "obsolete");
     await main.run();
     const log = path.join(target, "old", "nested", "keep.log");
-    expect(fs.existsSync(log)).toBe(true);
-    if (fs.existsSync(log)) expect(fs.readFileSync(log, "utf8")).toBe("private log");
-    expect(fs.existsSync(path.join(target, "old", "nested", "stale.txt"))).toBe(false);
-    expect(lumine.notifications.addError).not.toHaveBeenCalled();
+    assert.equal(fs.existsSync(log), true);
+    if (fs.existsSync(log)) assert.equal(fs.readFileSync(log, "utf8"), "private log");
+    assert.equal(fs.existsSync(path.join(target, "old", "nested", "stale.txt")), false);
+    assert.equal(lumine.notifications.addError.mock.callCount(), 0);
   });
 
   it("replaces an obsolete target file with the source directory", async () => {
@@ -122,9 +137,9 @@ describe("Folder sync mirror entries", () => {
     fs.writeFileSync(path.join(target, "entry"), "old file");
     await main.run();
     const child = path.join(target, "entry", "new.txt");
-    expect(fs.existsSync(child)).toBe(true);
-    if (fs.existsSync(child)) expect(fs.readFileSync(child, "utf8")).toBe("new child");
-    expect(lumine.notifications.addError).not.toHaveBeenCalled();
+    assert.equal(fs.existsSync(child), true);
+    if (fs.existsSync(child)) assert.equal(fs.readFileSync(child, "utf8"), "new child");
+    assert.equal(lumine.notifications.addError.mock.callCount(), 0);
   });
 
   it("replaces an obsolete target directory with the source file", async () => {
@@ -133,9 +148,9 @@ describe("Folder sync mirror entries", () => {
     fs.writeFileSync(path.join(target, "entry", "old.txt"), "old child");
     await main.run();
     const entry = path.join(target, "entry");
-    expect(fs.statSync(entry).isFile()).toBe(true);
-    if (fs.statSync(entry).isFile()) expect(fs.readFileSync(entry, "utf8")).toBe("new file");
-    expect(lumine.notifications.addError).not.toHaveBeenCalled();
+    assert.equal(fs.statSync(entry).isFile(), true);
+    if (fs.statSync(entry).isFile()) assert.equal(fs.readFileSync(entry, "utf8"), "new file");
+    assert.equal(lumine.notifications.addError.mock.callCount(), 0);
   });
 
   for (const [from, to] of [
@@ -143,7 +158,7 @@ describe("Folder sync mirror entries", () => {
     ["directory", "file"],
     ["file", "file"],
   ]) {
-    it(`preserves the old ${to} if staging a ${from} runs out of space`, async () => {
+    it(`preserves the old ${to} if staging a ${from} runs out of space`, async (t) => {
       const input = path.join(source, "entry");
       const output = path.join(target, "entry");
       if (from === "directory") fs.mkdirSync(input);
@@ -153,7 +168,7 @@ describe("Folder sync mirror entries", () => {
       fs.writeFileSync(newFile, "new contents");
       fs.writeFileSync(onlyCopy, "only copy");
       const copy = fs.promises.copyFile.bind(fs.promises);
-      spyOn(fs.promises, "copyFile").and.callFake(async (src, dst, flags) => {
+      t.mock.method(fs.promises, "copyFile", async (src, dst, flags) => {
         if (src !== newFile) return copy(src, dst, flags);
         fs.writeFileSync(dst, "partial");
         throw Object.assign(new Error("Disk full"), { code: "ENOSPC" });
@@ -161,33 +176,49 @@ describe("Folder sync mirror entries", () => {
 
       await main.run();
 
-      expect(lumine.notifications.addError).toHaveBeenCalledWith("Sync failed", {
-        detail: "Disk full",
-      });
-      expect(fs.readFileSync(onlyCopy, "utf8")).toBe("only copy");
-      expect(fs.readdirSync(target)).toEqual(["entry"]);
+      assert.ok(
+        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+          lumine.notifications.addError.mock.calls,
+          [
+            "Sync failed",
+            {
+              detail: "Disk full",
+            },
+          ],
+        ),
+      );
+      assert.equal(fs.readFileSync(onlyCopy, "utf8"), "only copy");
+      assert.deepEqual(fs.readdirSync(target), ["entry"]);
     });
   }
 
-  it("rolls a type change back if the staged replacement cannot be installed", async () => {
+  it("rolls a type change back if the staged replacement cannot be installed", async (t) => {
     const destination = path.join(target, "entry");
     fs.mkdirSync(destination);
     fs.writeFileSync(path.join(destination, "only-copy.txt"), "preserve");
     fs.writeFileSync(path.join(source, "entry"), "replacement");
     const rename = fs.promises.rename.bind(fs.promises);
-    spyOn(fs.promises, "rename").and.callFake(async (from, to) => {
+    t.mock.method(fs.promises, "rename", async (from, to) => {
       if (to === destination && path.basename(from) === "next") throw new Error("Install failed");
       return rename(from, to);
     });
     await main.run();
-    expect(lumine.notifications.addError).toHaveBeenCalledWith("Sync failed", {
-      detail: "Install failed",
-    });
-    expect(fs.readFileSync(path.join(destination, "only-copy.txt"), "utf8")).toBe("preserve");
-    expect(fs.readdirSync(target)).toEqual(["entry"]);
+    assert.ok(
+      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+        lumine.notifications.addError.mock.calls,
+        [
+          "Sync failed",
+          {
+            detail: "Install failed",
+          },
+        ],
+      ),
+    );
+    assert.equal(fs.readFileSync(path.join(destination, "only-copy.txt"), "utf8"), "preserve");
+    assert.deepEqual(fs.readdirSync(target), ["entry"]);
   });
 
-  it("drains an in-flight swap once and blocks new writes until close is cancelled", async () => {
+  it("drains an in-flight swap once and blocks new writes until close is cancelled", async (t) => {
     const destination = path.join(target, "entry");
     fs.mkdirSync(destination);
     fs.writeFileSync(path.join(destination, "old.txt"), "preserve");
@@ -195,19 +226,19 @@ describe("Folder sync mirror entries", () => {
     const started = Promise.withResolvers();
     const release = Promise.withResolvers();
     const rename = fs.promises.rename.bind(fs.promises);
-    spyOn(fs.promises, "rename").and.callFake(async (from, to) => {
+    t.mock.method(fs.promises, "rename", async (from, to) => {
       await rename(from, to);
       if (from === destination) {
         started.resolve();
         await release.promise;
       }
     });
-    const sync = spyOn(main, "runSync").and.callThrough();
+    const sync = t.mock.method(main, "runSync");
     const running = main.run();
     await started.promise;
     const duplicate = main.run();
     const closing = new AbortController();
-    const observe = spyOn(closing.signal, "addEventListener").and.callThrough();
+    const observe = t.mock.method(closing.signal, "addEventListener");
     let drained = false;
     const preparation = main.prepareToUnloadWindow(closing.signal).then(() => {
       drained = true;
@@ -215,35 +246,37 @@ describe("Folder sync mirror entries", () => {
     const repeated = main.prepareToUnloadWindow(closing.signal);
     try {
       await main.run();
-      expect(drained).toBeFalse();
-      expect(sync).toHaveBeenCalledTimes(1);
-      expect(observe).toHaveBeenCalledTimes(1);
+      assert.equal(drained, false);
+      assert.equal(sync.mock.callCount(), 1);
+      assert.equal(observe.mock.callCount(), 1);
     } finally {
       release.resolve();
       await Promise.all([running, duplicate, preparation, repeated]);
     }
     try {
-      expect(fs.readFileSync(destination, "utf8")).toBe("replacement");
-      expect(fs.readdirSync(target)).toEqual(["entry"]);
+      assert.equal(fs.readFileSync(destination, "utf8"), "replacement");
+      assert.deepEqual(fs.readdirSync(target), ["entry"]);
       await main.run();
-      expect(sync).toHaveBeenCalledTimes(1);
+      assert.equal(sync.mock.callCount(), 1);
     } finally {
       closing.abort();
     }
     await main.run();
-    expect(sync).toHaveBeenCalledTimes(2);
-    expect(lumine.notifications.addError).not.toHaveBeenCalled();
+    assert.equal(sync.mock.callCount(), 2);
+    assert.equal(lumine.notifications.addError.mock.callCount(), 0);
   });
 
-  it("refuses a second configuration targeting the same active mirror", async () => {
+  it("refuses a second configuration targeting the same active mirror", async (t) => {
     const second = path.join(root, "other");
     fs.mkdirSync(second);
     const config = path.join(second, ".sync");
     fs.writeFileSync(config, JSON.stringify({ target }));
     const copying = Promise.withResolvers();
     const release = Promise.withResolvers();
-    const sync = spyOn(main, "syncDir").and.callFake(async () => {
-      if (sync.calls.count() === 1) {
+    let firstCopy = true;
+    const sync = t.mock.method(main, "syncDir", async () => {
+      if (firstCopy) {
+        firstCopy = false;
         copying.resolve();
         await release.promise;
       }
@@ -254,10 +287,18 @@ describe("Folder sync mirror entries", () => {
     const edge = main.consumeTreeViewSelection({ selectedPaths: () => [config] });
     try {
       await main.run();
-      expect(sync).toHaveBeenCalledTimes(1);
-      expect(lumine.notifications.addError).toHaveBeenCalledWith("Sync failed", {
-        detail: `The sync target is already being updated: ${target}`,
-      });
+      assert.equal(sync.mock.callCount(), 1);
+      assert.ok(
+        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+          lumine.notifications.addError.mock.calls,
+          [
+            "Sync failed",
+            {
+              detail: `The sync target is already being updated: ${target}`,
+            },
+          ],
+        ),
+      );
     } finally {
       edge.dispose();
       release.resolve();
@@ -265,21 +306,21 @@ describe("Folder sync mirror entries", () => {
     }
   });
 
-  it("does not start the next copy or cleanup after the activation retires", async () => {
+  it("does not start the next copy or cleanup after the activation retires", async (t) => {
     fs.writeFileSync(path.join(source, "a.txt"), "A");
     fs.writeFileSync(path.join(source, "b.txt"), "B");
     fs.writeFileSync(path.join(target, "old.txt"), "keep");
     const copying = Promise.withResolvers();
     const release = Promise.withResolvers();
     const copy = fs.promises.copyFile.bind(fs.promises);
-    const copies = spyOn(fs.promises, "copyFile").and.callFake(async (...args) => {
+    const copies = t.mock.method(fs.promises, "copyFile", async (...args) => {
       copying.resolve();
       await release.promise;
       await copy(...args);
     });
     const stopped = Promise.withResolvers();
     const deactivate = main.deactivate.bind(main);
-    spyOn(main, "deactivate").and.callFake(() => {
+    t.mock.method(main, "deactivate", () => {
       const retirement = deactivate();
       stopped.resolve();
       return retirement;
@@ -293,18 +334,18 @@ describe("Folder sync mirror entries", () => {
       release.resolve();
       await Promise.all([running, retiring]);
     }
-    expect(copies).toHaveBeenCalledTimes(1);
-    expect(fs.readFileSync(path.join(target, "old.txt"), "utf8")).toBe("keep");
-    expect(lumine.notifications.addError).not.toHaveBeenCalled();
+    assert.equal(copies.mock.callCount(), 1);
+    assert.equal(fs.readFileSync(path.join(target, "old.txt"), "utf8"), "keep");
+    assert.equal(lumine.notifications.addError.mock.callCount(), 0);
   });
 
-  it("keeps the backup and a concurrent claimant when rollback would overwrite it", async () => {
+  it("keeps the backup and a concurrent claimant when rollback would overwrite it", async (t) => {
     const destination = path.join(target, "entry");
     fs.writeFileSync(destination, "only copy");
     fs.mkdirSync(path.join(source, "entry"));
     const rename = fs.promises.rename.bind(fs.promises);
     let backup;
-    spyOn(fs.promises, "rename").and.callFake(async (from, to) => {
+    t.mock.method(fs.promises, "rename", async (from, to) => {
       await rename(from, to);
       if (from === destination) {
         backup = to;
@@ -312,12 +353,12 @@ describe("Folder sync mirror entries", () => {
       }
     });
     await main.run();
-    expect(lumine.notifications.addError.calls.mostRecent().args[1].detail).toContain(backup);
-    expect(fs.readFileSync(backup, "utf8")).toBe("only copy");
-    expect(fs.readFileSync(destination, "utf8")).toBe("concurrent writer");
+    assert.ok(lumine.notifications.addError.mock.calls.at(-1).arguments[1].detail.includes(backup));
+    assert.equal(fs.readFileSync(backup, "utf8"), "only copy");
+    assert.equal(fs.readFileSync(destination, "utf8"), "concurrent writer");
     await main.run();
-    expect(fs.readFileSync(backup, "utf8")).toBe("only copy");
-    expect(fs.readFileSync(destination, "utf8")).toBe("concurrent writer");
+    assert.equal(fs.readFileSync(backup, "utf8"), "only copy");
+    assert.equal(fs.readFileSync(destination, "utf8"), "concurrent writer");
   });
 
   it("preserves ignored files that prevent replacing a target directory", async () => {
@@ -328,35 +369,35 @@ describe("Folder sync mirror entries", () => {
     const log = path.join(target, "entry", "nested", "keep.log");
     fs.writeFileSync(log, "private log");
     await main.run();
-    expect(fs.readFileSync(sibling, "utf8")).toBe("unrelated data");
-    expect(fs.readFileSync(log, "utf8")).toBe("private log");
-    expect(fs.readFileSync(path.join(source, "entry"), "utf8")).toBe("new file");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.equal(fs.readFileSync(sibling, "utf8"), "unrelated data");
+    assert.equal(fs.readFileSync(log, "utf8"), "private log");
+    assert.equal(fs.readFileSync(path.join(source, "entry"), "utf8"), "new file");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
   });
 
-  it("preserves a file claimed by another writer before the first copy", async () => {
+  it("preserves a file claimed by another writer before the first copy", async (t) => {
     const destination = path.join(target, "new.txt");
     fs.writeFileSync(path.join(source, "new.txt"), "source");
     const copy = fs.promises.copyFile.bind(fs.promises);
-    spyOn(fs.promises, "copyFile").and.callFake((from, to, ...args) => {
+    t.mock.method(fs.promises, "copyFile", (from, to, ...args) => {
       if (to === destination) fs.writeFileSync(to, "concurrent write");
       return copy(from, to, ...args);
     });
     await main.run();
-    expect(fs.readFileSync(destination, "utf8")).toBe("concurrent write");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.equal(fs.readFileSync(destination, "utf8"), "concurrent write");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
   });
 
-  it("keeps a target edited while its old contents were being compared", async () => {
+  it("keeps a target edited while its old contents were being compared", async (t) => {
     const destination = path.join(target, "changed.txt");
     fs.writeFileSync(path.join(source, "changed.txt"), "source");
     fs.writeFileSync(destination, "before");
     const open = fs.promises.open.bind(fs.promises);
-    spyOn(fs.promises, "open").and.callFake(async (file, ...args) => {
+    t.mock.method(fs.promises, "open", async (file, ...args) => {
       const handle = await open(file, ...args);
       if (file === destination) {
         const read = handle.read.bind(handle);
-        spyOn(handle, "read").and.callFake(async (...params) => {
+        t.mock.method(handle, "read", async (...params) => {
           const contents = await read(...params);
           fs.writeFileSync(file, "concurrent write");
           return contents;
@@ -365,11 +406,11 @@ describe("Folder sync mirror entries", () => {
       return handle;
     });
     await main.run();
-    expect(fs.readFileSync(destination, "utf8")).toBe("concurrent write");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.equal(fs.readFileSync(destination, "utf8"), "concurrent write");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
   });
 
-  it("uses two bounded buffers for equal files, including short reads and the last partial block", async () => {
+  it("uses two bounded buffers for equal files, including short reads and the last partial block", async (t) => {
     const input = path.join(source, "large.bin");
     const output = path.join(target, "large.bin");
     const bytes = Buffer.alloc(1024 * 1024 + 57, 91);
@@ -378,11 +419,11 @@ describe("Folder sync mirror entries", () => {
     const buffers = new Set();
     let totalRead = 0;
     const open = fs.promises.open.bind(fs.promises);
-    spyOn(fs.promises, "open").and.callFake(async (file, ...args) => {
+    t.mock.method(fs.promises, "open", async (file, ...args) => {
       const handle = await open(file, ...args);
       if (file === input || file === output) {
         const read = handle.read.bind(handle);
-        spyOn(handle, "read").and.callFake(async (buffer, offset, length, position) => {
+        t.mock.method(handle, "read", async (buffer, offset, length, position) => {
           buffers.add(buffer);
           const result = await read(buffer, offset, Math.min(length, 32769), position);
           totalRead += result.bytesRead;
@@ -391,24 +432,29 @@ describe("Folder sync mirror entries", () => {
       }
       return handle;
     });
-    expect(await main.syncDir(source, target, [])).toBe(0);
-    expect(totalRead).toBe(bytes.length * 2);
-    expect(buffers.size).toBe(2);
-    for (const buffer of buffers) expect(buffer.length).toBeLessThanOrEqual(128 * 1024);
+    assert.ok((await main.syncDir(source, target, [])) === 0);
+    assert.equal(totalRead, bytes.length * 2);
+    assert.equal(buffers.size, 2);
+    for (const buffer of buffers) assert.ok(buffer.length <= 128 * 1024);
   });
 
-  it("skips comparison reads when file sizes differ", async () => {
+  it("skips comparison reads when file sizes differ", async (t) => {
     const input = path.join(source, "file.txt");
     const output = path.join(target, "file.txt");
     fs.writeFileSync(input, "longer");
     fs.writeFileSync(output, "old");
-    const open = spyOn(fs.promises, "open").and.callThrough();
-    expect(await main.syncDir(source, target, [])).toBe(1);
-    expect(open.calls.allArgs().some(([file]) => file === input || file === output)).toBeFalse();
-    expect(fs.readFileSync(output, "utf8")).toBe("longer");
+    const open = t.mock.method(fs.promises, "open");
+    assert.equal(await main.syncDir(source, target, []), 1);
+    assert.equal(
+      open.mock.calls
+        .map((call) => call.arguments)
+        .some(([file]) => file === input || file === output),
+      false,
+    );
+    assert.equal(fs.readFileSync(output, "utf8"), "longer");
   });
 
-  it("keeps a directory when the staged source changes during copy", async () => {
+  it("keeps a directory when the staged source changes during copy", async (t) => {
     const input = path.join(source, "entry");
     const destination = path.join(target, "entry");
     fs.writeFileSync(input, "first");
@@ -416,35 +462,35 @@ describe("Folder sync mirror entries", () => {
     const original = path.join(destination, "only-copy.txt");
     fs.writeFileSync(original, "keep");
     const copy = fs.promises.copyFile.bind(fs.promises);
-    spyOn(fs.promises, "copyFile").and.callFake(async (from, ...args) => {
+    t.mock.method(fs.promises, "copyFile", async (from, ...args) => {
       await copy(from, ...args);
       if (from === input) fs.writeFileSync(input, "updated source");
     });
     await main.run();
-    expect(lumine.notifications.addError).toHaveBeenCalled();
-    expect(fs.readFileSync(original, "utf8")).toBe("keep");
-    expect(fs.readdirSync(target)).toEqual(["entry"]);
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
+    assert.equal(fs.readFileSync(original, "utf8"), "keep");
+    assert.deepEqual(fs.readdirSync(target), ["entry"]);
   });
 
-  it("never prunes a target when the selected source disappears after copying", async () => {
+  it("never prunes a target when the selected source disappears after copying", async (t) => {
     const destination = path.join(target, "important.txt");
     fs.writeFileSync(destination, "keep");
-    spyOn(main, "syncDir").and.callFake(async () => {
+    t.mock.method(main, "syncDir", async () => {
       fs.renameSync(source, path.join(root, "retired-source"));
       return 0;
     });
     await main.run();
-    expect(fs.readFileSync(destination, "utf8")).toBe("keep");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.equal(fs.readFileSync(destination, "utf8"), "keep");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
   });
 
-  it("stops cleanup if the source disappears after the final configuration read", async () => {
+  it("stops cleanup if the source disappears after the final configuration read", async (t) => {
     const destination = path.join(target, "important.txt");
     fs.writeFileSync(destination, "keep");
-    const success = spyOn(lumine.notifications, "addSuccess");
+    const success = t.mock.method(lumine.notifications, "addSuccess", () => {});
     const access = fs.promises.access.bind(fs.promises);
     let disappeared = false;
-    spyOn(fs.promises, "access").and.callFake(async (file, ...args) => {
+    t.mock.method(fs.promises, "access", async (file, ...args) => {
       if (file === path.join(source, "important.txt") && !disappeared) {
         disappeared = true;
         fs.renameSync(source, path.join(root, "retired-source"));
@@ -452,10 +498,10 @@ describe("Folder sync mirror entries", () => {
       return access(file, ...args);
     });
     await main.run();
-    expect(disappeared).toBeTrue();
-    expect(fs.readFileSync(destination, "utf8")).toBe("keep");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
-    expect(success).not.toHaveBeenCalled();
+    assert.equal(disappeared, true);
+    assert.equal(fs.readFileSync(destination, "utf8"), "keep");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
+    assert.equal(success.mock.callCount(), 0);
   });
 
   it("preserves an ignored target file that conflicts with a source directory", async () => {
@@ -464,8 +510,8 @@ describe("Folder sync mirror entries", () => {
     const log = path.join(target, "entry.log");
     fs.writeFileSync(log, "private log");
     await main.run();
-    expect(fs.readFileSync(log, "utf8")).toBe("private log");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.equal(fs.readFileSync(log, "utf8"), "private log");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
   });
 
   it("keeps target data when a source symlink points to a directory", async () => {
@@ -480,8 +526,8 @@ describe("Folder sync mirror entries", () => {
     const kept = path.join(target, "entry", "keep.txt");
     fs.writeFileSync(kept, "target data");
     await main.run();
-    expect(fs.existsSync(kept)).toBe(true);
-    if (fs.existsSync(kept)) expect(fs.readFileSync(kept, "utf8")).toBe("target data");
-    expect(lumine.notifications.addError).toHaveBeenCalled();
+    assert.equal(fs.existsSync(kept), true);
+    if (fs.existsSync(kept)) assert.equal(fs.readFileSync(kept, "utf8"), "target data");
+    assert.ok(lumine.notifications.addError.mock.callCount() > 0);
   });
 });
