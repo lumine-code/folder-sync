@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -137,17 +136,9 @@ describe("folder-sync", () => {
       t.mock.method(lumine.notifications, "addError", () => {});
       await mainModule.create();
       assert.equal(fs.readFileSync(config, "utf8"), "concurrent config");
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          lumine.notifications.addError.mock.calls,
-          [
-            ".sync already exists",
-            {
-              detail: config,
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(lumine.notifications.addError, ".sync already exists", {
+        detail: config,
+      });
     });
   });
 
@@ -196,18 +187,9 @@ describe("folder-sync", () => {
 
         assert.equal(mainModule.syncDir.mock.callCount(), 0);
         assert.equal(mainModule.deleteExtras.mock.callCount(), 0);
-        assert.ok(
-          ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-            lumine.notifications.addError.mock.calls,
-            [
-              "Sync failed",
-              {
-                detail:
-                  "Source and target folders must be separate; neither can contain the other.",
-              },
-            ],
-          ),
-        );
+        globalThis.assertCalledWith(lumine.notifications.addError, "Sync failed", {
+          detail: "Source and target folders must be separate; neither can contain the other.",
+        });
         assert.equal(fs.readFileSync(sourceFile, "utf8"), "keep");
         if (target === "new-child") assert.equal(fs.existsSync(targetPath), false);
       });
@@ -264,18 +246,9 @@ describe("folder-sync", () => {
       if (physicalParent === physicalSource) {
         assert.equal(mainModule.syncDir.mock.callCount(), 0);
         assert.equal(mainModule.deleteExtras.mock.callCount(), 0);
-        assert.ok(
-          ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-            lumine.notifications.addError.mock.calls,
-            [
-              "Sync failed",
-              {
-                detail:
-                  "Source and target folders must be separate; neither can contain the other.",
-              },
-            ],
-          ),
-        );
+        globalThis.assertCalledWith(lumine.notifications.addError, "Sync failed", {
+          detail: "Source and target folders must be separate; neither can contain the other.",
+        });
       } else {
         const args = mainModule.syncDir.mock.calls.at(0).arguments;
         assert.deepEqual(args.slice(0, 3), [
@@ -396,9 +369,7 @@ describe("folder-sync", () => {
 
       await mainModule.open();
 
-      assert.ok(
-        openExternal.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [dstDir])),
-      );
+      globalThis.assertCalledWith(openExternal, dstDir);
     });
 
     it("clears the service when the provider is disposed", () => {

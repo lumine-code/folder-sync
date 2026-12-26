@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -61,10 +60,7 @@ describe("Folder sync mirror entries", () => {
 
     success.mock.resetCalls();
     await main.run();
-    assert.deepEqual(
-      success.mock.calls.map((call) => call.arguments),
-      [["Nothing to sync"]],
-    );
+    assert.deepEqual(globalThis.callArgs(success), [["Nothing to sync"]]);
   });
 
   it("shows a single copied path immediately without exposing staging paths", async (t) => {
@@ -73,20 +69,17 @@ describe("Folder sync mirror entries", () => {
     fs.writeFileSync(path.join(source, "entry", "new.txt"), "new child");
     fs.writeFileSync(path.join(target, "entry"), "old file");
     await main.run();
-    assert.deepEqual(
-      success.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(success), [
       [
-        [
-          "Folder synced (copied: 1, deleted: 0)",
-          {
-            detail: "+ entry/new.txt",
-            detailGrammar: "source.diff",
-            detailCollapsed: false,
-            dismissable: true,
-          },
-        ],
+        "Folder synced (copied: 1, deleted: 0)",
+        {
+          detail: "+ entry/new.txt",
+          detailGrammar: "source.diff",
+          detailCollapsed: false,
+          dismissable: true,
+        },
       ],
-    );
+    ]);
   });
 
   it("skips desktop.ini at every depth without excluding other ini files", async (t) => {
@@ -176,17 +169,9 @@ describe("Folder sync mirror entries", () => {
 
       await main.run();
 
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          lumine.notifications.addError.mock.calls,
-          [
-            "Sync failed",
-            {
-              detail: "Disk full",
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(lumine.notifications.addError, "Sync failed", {
+        detail: "Disk full",
+      });
       assert.equal(fs.readFileSync(onlyCopy, "utf8"), "only copy");
       assert.deepEqual(fs.readdirSync(target), ["entry"]);
     });
@@ -203,17 +188,9 @@ describe("Folder sync mirror entries", () => {
       return rename(from, to);
     });
     await main.run();
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        lumine.notifications.addError.mock.calls,
-        [
-          "Sync failed",
-          {
-            detail: "Install failed",
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(lumine.notifications.addError, "Sync failed", {
+      detail: "Install failed",
+    });
     assert.equal(fs.readFileSync(path.join(destination, "only-copy.txt"), "utf8"), "preserve");
     assert.deepEqual(fs.readdirSync(target), ["entry"]);
   });
@@ -288,17 +265,9 @@ describe("Folder sync mirror entries", () => {
     try {
       await main.run();
       assert.equal(sync.mock.callCount(), 1);
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          lumine.notifications.addError.mock.calls,
-          [
-            "Sync failed",
-            {
-              detail: `The sync target is already being updated: ${target}`,
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(lumine.notifications.addError, "Sync failed", {
+        detail: `The sync target is already being updated: ${target}`,
+      });
     } finally {
       edge.dispose();
       release.resolve();
@@ -432,7 +401,7 @@ describe("Folder sync mirror entries", () => {
       }
       return handle;
     });
-    assert.ok((await main.syncDir(source, target, [])) === 0);
+    assert.equal(await main.syncDir(source, target, []), 0);
     assert.equal(totalRead, bytes.length * 2);
     assert.equal(buffers.size, 2);
     for (const buffer of buffers) assert.ok(buffer.length <= 128 * 1024);
@@ -446,9 +415,7 @@ describe("Folder sync mirror entries", () => {
     const open = t.mock.method(fs.promises, "open");
     assert.equal(await main.syncDir(source, target, []), 1);
     assert.equal(
-      open.mock.calls
-        .map((call) => call.arguments)
-        .some(([file]) => file === input || file === output),
+      globalThis.callArgs(open).some(([file]) => file === input || file === output),
       false,
     );
     assert.equal(fs.readFileSync(output, "utf8"), "longer");

@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const path = require("node:path");
 const os = require("node:os");
@@ -57,25 +56,12 @@ describe("Folder Sync source availability safety", () => {
 
     await main.run();
 
-    assert.ok(
-      check.mock.callCount() > 0,
-      JSON.stringify(check.mock.calls.map((call) => call.arguments)),
-    );
-    assert.ok(
-      injected > 0,
-      JSON.stringify({ canonicalSource, calls: check.mock.calls.map((call) => call.arguments) }),
-    );
+    assert.ok(check.mock.callCount() > 0, JSON.stringify(globalThis.callArgs(check)));
+    assert.ok(injected > 0, JSON.stringify({ canonicalSource, calls: globalThis.callArgs(check) }));
     assert.equal(fs.existsSync(targetFile), true);
     if (fs.existsSync(targetFile))
       assert.equal(fs.readFileSync(targetFile, "utf8"), "valuable mirrored data");
-    assert.ok(
-      error.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [
-          "Sync failed",
-          { detail: "Source permission unavailable" },
-        ]),
-      ),
-    );
+    globalThis.assertCalledWith(error, "Sync failed", { detail: "Source permission unavailable" });
   });
 
   it("refuses a documented absolute-target violation before any copy or cleanup", async (t) => {

@@ -59,11 +59,7 @@ describe("Folder Sync independent provider edges", () => {
         const expected = withdrawal === "newer" ? older : newer;
         if (name === "tree-view.selection")
           assert.equal(expected.api.selectedPaths.mock.callCount(), 1);
-        else
-          assert.deepEqual(
-            expected.api.openExternal.mock.calls.map((call) => call.arguments),
-            [[directory]],
-          );
+        else assert.deepEqual(globalThis.callArgs(expected.api.openExternal), [[directory]]);
       });
     }
   }
